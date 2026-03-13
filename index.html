@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PMS - Project Management System</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --sidebar-bg: #1a1d24;
+      --sidebar-active-bg: #2d3238;
+      --sidebar-border: #2d3238;
+      --sidebar-active-border: rgba(255,255,255,.25);
+      --surface: #ffffff;
+      --surface-elevated: 0 1px 3px rgba(0,0,0,.06), 0 4px 12px rgba(0,0,0,.04);
+      --surface-hover: 0 4px 12px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.05);
+      --radius-card: 16px;
+      --radius-btn: 10px;
+      --radius-input: 10px;
+      --transition: 150ms ease;
+    }
+    body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+    input, button { font-family: inherit; }
+    input:focus, button:focus-visible { outline: none; }
+    .shadow-card { box-shadow: var(--surface-elevated); }
+    .shadow-card-hover:hover { box-shadow: var(--surface-hover); }
+    .transition-default { transition: all var(--transition); }
+  </style>
+</head>
+<body class="bg-gray-100 min-h-screen antialiased text-gray-800">
+  <div id="root"></div>
+  <script type="text/babel" data-type="module">
+    const { useState, useMemo } = React;
+
+    const ROLES = { ADMIN: 'admin', USER: 'user', VIEWER: 'viewer' };
+    const ROLE_LABELS = { admin: 'Admin', user: 'User', viewer: 'Viewer' };
+    const ROLE_COLORS = { admin: 'bg-purple-100 text-purple-800', user: 'bg-blue-100 text-blue-800', viewer: 'bg-slate-200 text-slate-700' };
+    const ROLE_ICON_NAMES = { admin: 'crown', user: 'user', viewer: 'eye' };
+
+    const TEST_ACCOUNTS = [
+      { role: ROLES.ADMIN, email: 'admin@pms.com', password: 'admin123', name: 'John Doe', desc: 'Full menu access' },
+      { role: ROLES.USER, email: 'user@pms.com', password: 'user123', name: 'John Doe', desc: 'Project management' },
+      { role: ROLES.VIEWER, email: 'viewer@pms.com', password: 'viewer123', name: 'John Doe', desc: 'View only' },
+    ];
+
+    const DUMMY_PROJECTS = [
+      { id: 1, code: 'PRJ-2026-001', name: 'Website Redesign', status: 'In Progress', owner: 'John Smith', registeredAt: '2025-01-15', description: 'Full redesign of the company website with modern UI and improved performance.' },
+      { id: 2, code: 'PRJ-2026-002', name: 'Mobile App Development', status: 'Planning', owner: 'Jane Doe', registeredAt: '2025-02-20', description: 'Native mobile application for iOS and Android.' },
+      { id: 3, code: 'PRJ-2026-003', name: 'API Migration', status: 'Completed', owner: 'Bob Wilson', registeredAt: '2024-11-08', description: 'Migrate legacy API to new RESTful architecture.' },
+      { id: 4, code: 'PRJ-2026-004', name: 'Security Enhancement', status: 'In Progress', owner: 'Alice Brown', registeredAt: '2025-03-01', description: 'Security audit and implementation of additional safeguards.' },
+      { id: 5, code: 'PRJ-2026-005', name: 'Cloud Infrastructure Upgrade', status: 'In Progress', owner: 'Mike Chen', registeredAt: '2025-02-10', description: 'Migrate on-premise servers to AWS and implement auto-scaling.' },
+      { id: 6, code: 'PRJ-2026-006', name: 'Customer Portal', status: 'Planning', owner: 'Sarah Lee', registeredAt: '2025-03-05', description: 'Self-service portal for customers to manage accounts and view invoices.' },
+      { id: 7, code: 'PRJ-2026-007', name: 'Data Analytics Dashboard', status: 'Completed', owner: 'David Kim', registeredAt: '2024-12-01', description: 'Real-time analytics dashboard with KPIs and custom reports.' },
+      { id: 8, code: 'PRJ-2026-008', name: 'Payment Gateway Integration', status: 'In Progress', owner: 'Emily Davis', registeredAt: '2025-01-28', description: 'Integrate Stripe and PayPal for multi-currency payments.' },
+      { id: 9, code: 'PRJ-2026-009', name: 'HR Management System', status: 'Planning', owner: 'James Wilson', registeredAt: '2025-03-12', description: 'Leave, attendance, and performance review modules.' },
+      { id: 10, code: 'PRJ-2026-010', name: 'Inventory Tracking', status: 'Cancel', owner: 'Lisa Martinez', registeredAt: '2024-10-15', description: 'RFID-based inventory tracking (project cancelled).' },
+      { id: 11, code: 'PRJ-2026-011', name: 'Email Campaign Platform', status: 'In Progress', owner: 'Tom Anderson', registeredAt: '2025-02-18', description: 'Marketing automation and email campaign management.' },
+      { id: 12, code: 'PRJ-2026-012', name: 'Document Management', status: 'Planning', owner: 'Rachel Green', registeredAt: '2025-03-08', description: 'Centralized document storage with version control and search.' },
+      { id: 13, code: 'PRJ-2026-013', name: 'Support Ticket System', status: 'Completed', owner: 'Chris Taylor', registeredAt: '2024-11-22', description: 'Helpdesk ticketing with SLA tracking and knowledge base.' },
+      { id: 14, code: 'PRJ-2026-014', name: 'IoT Sensor Network', status: 'In Progress', owner: 'Alex Johnson', registeredAt: '2025-01-05', description: 'Deploy and monitor IoT sensors across warehouse facilities.' },
+    ];
+
+    function formatDate(dateStr) {
+      if (!dateStr) return '—';
+      const d = new Date(dateStr + 'T00:00:00');
+      return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+    }
+
+    const DUMMY_USERS = [
+      { id: 1, name: 'Admin User', email: 'admin@pms.com', role: 'Admin', active: true },
+      { id: 2, name: 'Regular User', email: 'user@pms.com', role: 'User', active: true },
+      { id: 3, name: 'View Only', email: 'viewer@pms.com', role: 'Viewer', active: false },
+    ];
+    const USER_ROLE_OPTIONS = ['Admin', 'User', 'Viewer'];
+
+    const PERMISSIONS_MATRIX = [
+      { role: 'Admin', view: true, edit: true, delete: true, create: true, manageUsers: true },
+      { role: 'User', view: true, edit: true, delete: true, create: true, manageUsers: false },
+      { role: 'Viewer', view: true, edit: false, delete: false, create: false, manageUsers: false },
+    ];
+
+    const MENU_ITEMS = [
+      { id: 'dashboard', label: 'Dashboard', icon: 'dashboard', path: 'dashboard', roles: [ROLES.ADMIN, ROLES.USER, ROLES.VIEWER] },
+      { id: 'projects', label: 'Project Management', icon: 'folder', path: 'projects', roles: [ROLES.ADMIN, ROLES.USER, ROLES.VIEWER] },
+      { id: 'settings', label: 'Settings', icon: 'settings', path: 'settings', roles: [ROLES.ADMIN], children: [
+        { id: 'user-management', label: 'User Management', icon: 'users', path: 'user-management' },
+        { id: 'roles-permissions', label: 'Roles & Permissions', icon: 'lock', path: 'roles-permissions' },
+      ]},
+    ];
+
+    const svgProps = { fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round', viewBox: '0 0 24 24' };
+    function Icon({ name, className = 'w-5 h-5', ...props }) {
+      const c = className;
+      const icons = {
+        dashboard: <svg {...svgProps} className={c}><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>,
+        folder: <svg {...svgProps} className={c}><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/></svg>,
+        settings: <svg {...svgProps} className={c}><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>,
+        users: <svg {...svgProps} className={c}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>,
+        lock: <svg {...svgProps} className={c}><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>,
+        user: <svg {...svgProps} className={c}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>,
+        'chevron-down': <svg {...svgProps} className={c}><polyline points="6 9 12 15 18 9"/></svg>,
+        'log-out': <svg {...svgProps} className={c}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>,
+        'folder-stats': <svg {...svgProps} className={c}><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/></svg>,
+        sync: <svg {...svgProps} className={c}><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>,
+        check: <svg {...svgProps} className={c}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>,
+        ban: <svg {...svgProps} className={c}><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>,
+        crown: <svg {...svgProps} className={c}><path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg>,
+        eye: <svg {...svgProps} className={c}><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>,
+      };
+      return icons[name] ? React.cloneElement(icons[name], { ...props, className: props.className != null ? props.className : c }) : null;
+    }
+
+    function getMenuForRole(role) {
+      return MENU_ITEMS.filter(m => m.roles && m.roles.includes(role));
+    }
+
+    // Full list (top-level + submenus) for summary text — e.g. "Settings, User Management, Roles & Permissions"
+    function getMenuAccessList() {
+      const list = [];
+      MENU_ITEMS.forEach(m => {
+        if (m.roles) {
+          list.push({ id: m.id, label: m.label, path: m.path, roles: m.roles });
+          if (m.children) {
+            m.children.forEach(c => list.push({ id: c.id, label: c.label, path: c.path, roles: m.roles }));
+          }
+        }
+      });
+      return list;
+    }
+    const MENU_ACCESS_LIST = getMenuAccessList();
+
+    // Top-level menus only for the Roles & Permissions table (Dashboard, Project Management, Settings)
+    const TOP_LEVEL_MENU_LIST = MENU_ITEMS.filter(m => m.roles).map(m => ({ id: m.id, label: m.label, path: m.path, roles: m.roles }));
+
+    // Per-menu, per-role access: 'full' (view+edit+create+delete), 'viewOnly', or 'none'
+    function getMenuAccessLevel(menuRoles, roleKey) {
+      if (!menuRoles || !menuRoles.includes(roleKey)) return 'none';
+      if (roleKey === 'viewer') return 'viewOnly';
+      return 'full';
+    }
+
+    function canAccessPage(path, role) {
+      if (path === 'dashboard' || path === 'projects') return true;
+      if (path === 'settings' || path === 'user-management' || path === 'roles-permissions') return role === ROLES.ADMIN;
+      return false;
+    }
+
+    // --- Login Page ---
+    function LoginPage({ onLogin }) {
+      const [form, setForm] = useState({ email: '', password: '', selectedRole: null });
+      const [loading, setLoading] = useState(false);
+      const [error, setError] = useState('');
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        if (!form.email.trim() || !form.password.trim()) {
+          setError('Please enter your email and password.');
+          return;
+        }
+        const acc = TEST_ACCOUNTS.find(a => a.email === form.email && a.password === form.password);
+        if (!acc) {
+          setError('Invalid email or password.');
+          return;
+        }
+        setError('');
+        setLoading(true);
+        setTimeout(() => {
+          onLogin({ name: acc.name, email: acc.email, role: acc.role });
+          setLoading(false);
+        }, 1200);
+      };
+
+      const quickLogin = (acc) => {
+        setForm({ email: acc.email, password: acc.password, selectedRole: acc.role });
+        setError('');
+        setLoading(true);
+        setTimeout(() => {
+          onLogin({ name: acc.name, email: acc.email, role: acc.role });
+          setLoading(false);
+        }, 1200);
+      };
+
+      return (
+        <div className="min-h-screen flex items-center justify-center p-6 sm:p-8 bg-gray-100">
+            <div className="w-full max-w-[520px] bg-white rounded-[var(--radius-card)] shadow-card shadow-gray-200/50 p-8 sm:p-10 transition-default">
+              {/* Logo */}
+              <div className="flex items-center gap-4 mb-8">
+                <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-cyan-500 to-teal-600 flex items-center justify-center text-2xl font-bold text-white shadow-lg shadow-cyan-500/25">P</div>
+                <div>
+                  <div className="font-bold text-xl text-slate-800 tracking-tight">PMS</div>
+                  <div className="text-slate-500 text-sm font-medium">Project Management System</div>
+                </div>
+              </div>
+              {form.selectedRole && (
+                <div className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-sm font-semibold mb-5 ${ROLE_COLORS[form.selectedRole]} ring-1 ring-slate-200/50`}>
+                  <Icon name={ROLE_ICON_NAMES[form.selectedRole]} className="w-4 h-4" />
+                  <span>{ROLE_LABELS[form.selectedRole]}</span>
+                </div>
+              )}
+              <form onSubmit={handleSubmit} className="space-y-5">
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">Email</label>
+                  <input
+                    type="email"
+                    value={form.email}
+                    onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+                    className="w-full px-4 py-3 rounded-[var(--radius-input)] border border-gray-200 bg-gray-50/50 focus:bg-white focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 transition-default placeholder:text-gray-400"
+                    placeholder="you@company.com"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">Password</label>
+                  <input
+                    type="password"
+                    value={form.password}
+                    onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
+                    className="w-full px-4 py-3 rounded-[var(--radius-input)] border border-gray-200 bg-gray-50/50 focus:bg-white focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 transition-default placeholder:text-gray-400"
+                    placeholder="••••••••"
+                  />
+                  <a href="#" className="text-sm font-medium text-cyan-600 hover:text-cyan-700 mt-1.5 inline-block transition-default">Forgot password?</a>
+                </div>
+                {error && <p className="text-red-600 text-sm font-medium px-1">{error}</p>}
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className={`w-full py-3 rounded-[var(--radius-btn)] font-semibold text-white flex items-center justify-center gap-2 shadow-lg transition-default disabled:opacity-70 disabled:cursor-not-allowed ${form.selectedRole === ROLES.ADMIN ? 'bg-gradient-to-b from-purple-600 to-purple-700 hover:shadow-purple-500/25 hover:-translate-y-0.5' : form.selectedRole === ROLES.USER ? 'bg-gradient-to-b from-blue-600 to-blue-700 hover:shadow-blue-500/25 hover:-translate-y-0.5' : 'bg-gradient-to-b from-cyan-600 to-teal-600 hover:shadow-cyan-500/25 hover:-translate-y-0.5'}`}
+                >
+                  {loading ? (<><span className="animate-spin inline-block w-5 h-5 border-2 border-white border-t-transparent rounded-full" /> Signing in...</>) : 'Sign in'}
+                </button>
+              </form>
+              <div className="flex items-center gap-4 my-7">
+                <div className="flex-1 h-px bg-slate-200" />
+                <span className="text-slate-400 text-xs font-semibold uppercase tracking-wider">Quick login</span>
+                <div className="flex-1 h-px bg-slate-200" />
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {TEST_ACCOUNTS.map(acc => (
+                  <button
+                    key={acc.role}
+                    type="button"
+                    onClick={() => quickLogin(acc)}
+                    disabled={loading}
+                    className="py-2.5 rounded-[var(--radius-btn)] border-2 border-gray-200 bg-white hover:border-cyan-400 hover:bg-cyan-50/50 text-sm font-semibold text-gray-700 disabled:opacity-50 transition-default"
+                  >
+                    {ROLE_LABELS[acc.role]}
+                  </button>
+                ))}
+              </div>
+              <p className="text-center text-slate-400 text-xs font-medium mt-8">© PMS Project Management System</p>
+            </div>
+        </div>
+      );
+    }
+
+    // --- Access Denied ---
+    function AccessDenied({ onBack }) {
+      return (
+        <div className="bg-white rounded-[var(--radius-card)] shadow-card p-12 sm:p-16 text-center max-w-md mx-auto">
+          <div className="w-20 h-20 rounded-2xl bg-red-50 flex items-center justify-center mx-auto mb-6 text-red-500"><Icon name="ban" className="w-12 h-12" /></div>
+          <h2 className="text-xl font-bold text-slate-800 mb-2">Access Denied</h2>
+          <p className="text-slate-600 mb-8 leading-relaxed">You do not have permission to access this page.</p>
+          <button onClick={onBack} className="px-5 py-2.5 bg-cyan-600 text-white font-semibold rounded-[var(--radius-btn)] hover:bg-cyan-700 shadow-lg shadow-cyan-500/20 hover:-translate-y-0.5 transition-default focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2">Go back</button>
+        </div>
+      );
+    }
+
+    // --- Dashboard ---
+    const STAT_CARDS = [
+      { label: 'Total Projects', value: '14', icon: 'folder-stats', iconBg: 'bg-cyan-100', iconColor: 'text-cyan-600' },
+      { label: 'Projects In Progress', value: '6', icon: 'sync', iconBg: 'bg-blue-100', iconColor: 'text-blue-600' },
+      { label: 'Completed Projects', value: '3', icon: 'check', iconBg: 'bg-emerald-100', iconColor: 'text-emerald-600' },
+      { label: 'Total Users', value: '3', icon: 'users', iconBg: 'bg-amber-100', iconColor: 'text-amber-600' },
+    ];
+    const STATUS_STYLES_DASH = { 'In Progress': 'bg-blue-100 text-blue-800', 'Planning': 'bg-amber-100 text-amber-800', 'Completed': 'bg-emerald-100 text-emerald-800', 'Cancel': 'bg-gray-100 text-gray-700' };
+    function DashboardPage({ role }) {
+      const recentProjects = useMemo(() => {
+        return [...DUMMY_PROJECTS]
+          .sort((a, b) => (b.registeredAt || '').localeCompare(a.registeredAt || ''))
+          .slice(0, 5);
+      }, []);
+      return (
+        <div>
+          <h1 className="text-2xl font-bold text-slate-800 mb-1">Dashboard</h1>
+          <p className="text-slate-600 mb-8">Welcome back. You’re signed in as <span className="font-semibold text-slate-800">{ROLE_LABELS[role]}</span>.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            {STAT_CARDS.map((s, i) => (
+              <div key={i} className="bg-white rounded-[var(--radius-card)] shadow-card p-6 transition-default shadow-card-hover border border-slate-100">
+                <div className={`w-12 h-12 rounded-xl ${s.iconBg} ${s.iconColor} flex items-center justify-center mb-4`}><Icon name={s.icon} className="w-6 h-6" /></div>
+                <div className="text-2xl font-bold text-slate-800 tracking-tight">{s.value}</div>
+                <div className="text-slate-500 text-sm font-medium mt-0.5">{s.label}</div>
+              </div>
+            ))}
+          </div>
+          <div className="w-full bg-white rounded-[var(--radius-card)] shadow-card border border-slate-100 overflow-hidden">
+            <h2 className="text-lg font-bold text-slate-800 px-6 sm:px-8 py-4 border-b border-slate-100">Recent projects</h2>
+            <div className="overflow-x-auto">
+              <table className="w-full table-fixed">
+                <tbody>
+                  {recentProjects.map(p => (
+                    <tr key={p.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/70 transition-default">
+                      <td className="py-3.5 px-6 sm:px-8 text-slate-600 w-44 font-medium whitespace-nowrap">{p.code || '—'}</td>
+                      <td className="py-3.5 px-6 sm:px-8 font-semibold text-slate-800 min-w-0"><span className="truncate block">{p.name}</span></td>
+                      <td className="py-3.5 px-6 sm:px-8 text-slate-600 w-44"><span className={`inline-flex px-2.5 py-1 rounded-md text-xs font-semibold ${STATUS_STYLES_DASH[p.status] || 'bg-slate-100 text-slate-700'}`}>{p.status}</span></td>
+                      <td className="py-3.5 px-6 sm:px-8 text-slate-600 w-44 truncate">{p.owner}</td>
+                      <td className="py-3.5 px-6 sm:px-8 text-slate-500 w-44 whitespace-nowrap">{formatDate(p.registeredAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const STATUS_STYLES = { 'In Progress': 'bg-blue-100 text-blue-800', 'Planning': 'bg-amber-100 text-amber-800', 'Completed': 'bg-emerald-100 text-emerald-800', 'Cancel': 'bg-gray-100 text-gray-700' };
+    const PROJECT_STATUS_OPTIONS = ['Planning', 'In Progress', 'Completed', 'Cancel'];
+
+    // --- Project Modals ---
+    function ProjectFormModal({ open, mode, project, onClose, onSave }) {
+      const [form, setForm] = useState({ code: '', name: '', description: '', status: 'Planning', owner: '', registeredAt: '' });
+      React.useEffect(() => {
+        if (open) {
+          if (mode === 'edit' && project) setForm({ code: project.code || '', name: project.name, description: project.description || '', status: project.status, owner: project.owner, registeredAt: project.registeredAt || '' });
+          else setForm({ code: '', name: '', description: '', status: 'Planning', owner: '', registeredAt: new Date().toISOString().slice(0, 10) });
+        }
+      }, [open, mode, project]);
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        if (!form.name.trim() || !form.code.trim()) return;
+        onSave(form);
+        onClose();
+      };
+
+      if (!open) return null;
+      return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={onClose}>
+          <div className="bg-white rounded-[var(--radius-card)] shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="p-8 border-b border-gray-100">
+              <h2 className="text-xl font-bold text-gray-800">{mode === 'edit' ? 'Edit Project' : 'Add Project'}</h2>
+            </div>
+            <form onSubmit={handleSubmit} className="p-8 space-y-5">
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">Project code</label>
+                <input type="text" value={form.code} onChange={e => setForm(f => ({ ...f, code: e.target.value }))} required className="w-full px-4 py-2.5 rounded-[var(--radius-input)] border border-gray-200 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20" placeholder="e.g. PRJ-2026-001" />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">Project name</label>
+                <input type="text" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required className="w-full px-4 py-2.5 rounded-[var(--radius-input)] border border-gray-200 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20" placeholder="Project name" />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">Project description</label>
+                <textarea value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} rows={3} className="w-full px-4 py-2.5 rounded-[var(--radius-input)] border border-gray-200 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 resize-y min-h-[80px]" placeholder="Brief description of the project" />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">Status</label>
+                <select value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))} className="w-full px-4 py-2.5 rounded-[var(--radius-input)] border border-gray-200 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20">
+                  {PROJECT_STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">Owner</label>
+                <input type="text" value={form.owner} onChange={e => setForm(f => ({ ...f, owner: e.target.value }))} className="w-full px-4 py-2.5 rounded-[var(--radius-input)] border border-gray-200 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20" placeholder="Owner name" />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">Registration date</label>
+                <input type="date" value={form.registeredAt} onChange={e => setForm(f => ({ ...f, registeredAt: e.target.value }))} className="w-full px-4 py-2.5 rounded-[var(--radius-input)] border border-gray-200 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20" />
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button type="button" onClick={onClose} className="flex-1 py-2.5 rounded-[var(--radius-btn)] border border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition-default">Cancel</button>
+                <button type="submit" className="flex-1 py-2.5 rounded-[var(--radius-btn)] bg-cyan-600 text-white font-semibold hover:bg-cyan-700 transition-default">{mode === 'edit' ? 'Save' : 'Add Project'}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    function DeleteProjectModal({ open, project, onClose, onConfirm }) {
+      if (!open) return null;
+      return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={onClose}>
+          <div className="bg-white rounded-[var(--radius-card)] shadow-xl w-full max-w-sm p-6" onClick={e => e.stopPropagation()}>
+            <h2 className="text-lg font-bold text-gray-800 mb-2">Delete Project</h2>
+            <p className="text-gray-600 mb-6">Are you sure you want to delete <strong>{project?.name}</strong>? This action cannot be undone.</p>
+            <div className="flex gap-3">
+              <button type="button" onClick={onClose} className="flex-1 py-2.5 rounded-[var(--radius-btn)] border border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition-default">Cancel</button>
+              <button type="button" onClick={() => { onConfirm(); onClose(); }} className="flex-1 py-2.5 rounded-[var(--radius-btn)] bg-red-600 text-white font-semibold hover:bg-red-700 transition-default">Delete</button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function ChangeStatusModal({ open, project, onClose, onConfirm }) {
+      if (!open || !project) return null;
+      return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={onClose}>
+          <div className="bg-white rounded-[var(--radius-card)] shadow-xl w-full max-w-sm p-6" onClick={e => e.stopPropagation()}>
+            <h2 className="text-lg font-bold text-gray-800 mb-2">Change Status</h2>
+            <p className="text-gray-600 mb-4">Update status for <strong>{project.name}</strong>:</p>
+            <div className="flex flex-col gap-2 mb-6">
+              <button type="button" onClick={() => { onConfirm('Completed'); onClose(); }} className="w-full py-2.5 rounded-[var(--radius-btn)] bg-emerald-600 text-white font-semibold hover:bg-emerald-700 transition-default">Mark as Completed</button>
+              <button type="button" onClick={() => { onConfirm('Cancel'); onClose(); }} className="w-full py-2.5 rounded-[var(--radius-btn)] border border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition-default">Mark as Cancel</button>
+            </div>
+            <button type="button" onClick={onClose} className="w-full py-2.5 rounded-[var(--radius-btn)] border border-gray-300 text-gray-600 font-medium hover:bg-gray-50 transition-default">Close</button>
+          </div>
+        </div>
+      );
+    }
+
+    function ViewProjectModal({ open, project, onClose }) {
+      if (!open || !project) return null;
+      const statusStyles = { 'In Progress': 'bg-blue-100 text-blue-800', 'Planning': 'bg-amber-100 text-amber-800', 'Completed': 'bg-emerald-100 text-emerald-800', 'Cancel': 'bg-gray-100 text-gray-700' };
+      return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={onClose}>
+          <div className="bg-white rounded-[var(--radius-card)] shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="p-6 border-b border-gray-100 flex items-center justify-between">
+              <h2 className="text-xl font-bold text-gray-800">Project Details</h2>
+              <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-default" aria-label="Close">×</button>
+            </div>
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Code</label>
+                <p className="text-gray-800 font-medium">{project.code || '—'}</p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Project name</label>
+                <p className="text-gray-800 font-medium">{project.name || '—'}</p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Description</label>
+                <p className="text-gray-600 text-sm leading-relaxed whitespace-pre-wrap">{project.description || '—'}</p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Status</label>
+                <p><span className={`inline-flex px-2.5 py-1 rounded-md text-xs font-semibold ${statusStyles[project.status] || 'bg-slate-100 text-slate-700'}`}>{project.status || '—'}</span></p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Owner</label>
+                <p className="text-gray-800">{project.owner || '—'}</p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Registration date</label>
+                <p className="text-gray-800">{formatDate(project.registeredAt)}</p>
+              </div>
+            </div>
+            <div className="p-6 border-t border-gray-100">
+              <button type="button" onClick={onClose} className="w-full py-2.5 rounded-[var(--radius-btn)] border border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition-default">Close</button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const PAGE_SIZE_OPTIONS = [5, 10, 25, 50];
+
+    // --- Project Management ---
+    function ProjectManagementPage({ role }) {
+      const isViewer = role === ROLES.VIEWER;
+      const [projects, setProjects] = useState(() => [...DUMMY_PROJECTS]);
+      const [search, setSearch] = useState('');
+      const [dateFrom, setDateFrom] = useState('');
+      const [dateTo, setDateTo] = useState('');
+      const [statusFilter, setStatusFilter] = useState('');
+      const [sortBy, setSortBy] = useState('');
+      const [sortOrder, setSortOrder] = useState('asc');
+      const [pageSize, setPageSize] = useState(10);
+      const [pageNumber, setPageNumber] = useState(1);
+      const [formModal, setFormModal] = useState({ open: false, mode: 'add', project: null });
+      const [deleteModal, setDeleteModal] = useState({ open: false, project: null });
+      const [changeStatusModal, setChangeStatusModal] = useState({ open: false, project: null });
+      const [viewModal, setViewModal] = useState({ open: false, project: null });
+      const [openMenuId, setOpenMenuId] = useState(null);
+
+      const filteredProjects = useMemo(() => {
+        return projects.filter(p => {
+          const q = search.trim().toLowerCase();
+          const matchSearch = !q || (p.code || '').toLowerCase().includes(q) || p.name.toLowerCase().includes(q) || p.owner.toLowerCase().includes(q);
+          const reg = p.registeredAt || '';
+          const fromOk = !dateFrom || reg >= dateFrom;
+          const toOk = !dateTo || reg <= dateTo;
+          const matchStatus = !statusFilter || p.status === statusFilter;
+          return matchSearch && fromOk && toOk && matchStatus;
+        });
+      }, [projects, search, dateFrom, dateTo, statusFilter]);
+
+      const sortedProjects = useMemo(() => {
+        if (!sortBy) return filteredProjects;
+        const key = sortBy;
+        return [...filteredProjects].sort((a, b) => {
+          let va = a[key] ?? '';
+          let vb = b[key] ?? '';
+          if (key === 'registeredAt') return sortOrder === 'asc' ? (va).localeCompare(vb) : (vb).localeCompare(va);
+          if (typeof va === 'string') va = va.toLowerCase();
+          if (typeof vb === 'string') vb = vb.toLowerCase();
+          const cmp = va < vb ? -1 : va > vb ? 1 : 0;
+          return sortOrder === 'asc' ? cmp : -cmp;
+        });
+      }, [filteredProjects, sortBy, sortOrder]);
+
+      const totalCount = sortedProjects.length;
+      const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+      const currentPage = Math.min(Math.max(1, pageNumber), totalPages);
+      const paginatedProjects = useMemo(() => {
+        const start = (currentPage - 1) * pageSize;
+        return sortedProjects.slice(start, start + pageSize);
+      }, [sortedProjects, currentPage, pageSize]);
+
+      React.useEffect(() => {
+        setPageNumber(1);
+      }, [search, dateFrom, dateTo, statusFilter]);
+
+      const handleSort = (column) => {
+        if (sortBy === column) setSortOrder(o => o === 'asc' ? 'desc' : 'asc');
+        else { setSortBy(column); setSortOrder('asc'); }
+      };
+
+      const handleSaveProject = (formData) => {
+        if (formModal.mode === 'edit' && formModal.project) {
+          setProjects(prev => prev.map(p => p.id === formModal.project.id ? { ...p, ...formData } : p));
+        } else {
+          const nextId = (projects.length ? Math.max(...projects.map(p => p.id)) : 0) + 1;
+          setProjects(prev => [...prev, { id: nextId, ...formData }]);
+        }
+        setFormModal({ open: false, mode: 'add', project: null });
+      };
+
+      const handleDeleteProject = () => {
+        if (deleteModal.project) setProjects(prev => prev.filter(p => p.id !== deleteModal.project.id));
+        setDeleteModal({ open: false, project: null });
+      };
+
+      const handleChangeStatus = (newStatus) => {
+        if (changeStatusModal.project) setProjects(prev => prev.map(p => p.id === changeStatusModal.project.id ? { ...p, status: newStatus } : p));
+        setChangeStatusModal({ open: false, project: null });
+      };
+
+      return (
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+            <h1 className="text-2xl font-bold text-slate-800">Project Management</h1>
+            {isViewer && <span className="px-3 py-1.5 bg-slate-200/80 text-slate-700 rounded-lg text-sm font-semibold">View only</span>}
+            {!isViewer && (
+              <button type="button" onClick={() => setFormModal({ open: true, mode: 'add', project: null })} className="px-4 py-2.5 bg-cyan-600 text-white rounded-[var(--radius-btn)] font-semibold hover:bg-cyan-700 shadow-lg shadow-cyan-500/20 hover:-translate-y-0.5 transition-default">+ Add Project</button>
+            )}
+          </div>
+          <div className="bg-white rounded-[var(--radius-card)] shadow-card border border-slate-100 p-4 mb-4">
+            <div className="flex flex-wrap items-end gap-4">
+              <div className="flex-1 min-w-[200px]">
+                <label className="block text-xs font-semibold text-slate-500 mb-1">Search</label>
+                <input
+                  type="search"
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  placeholder="Search by code, name or owner..."
+                  className="w-full px-4 py-2.5 rounded-[var(--radius-input)] border border-gray-200 bg-gray-50/50 text-sm placeholder:text-gray-400 focus:bg-white focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 transition-default"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 mb-1">Status</label>
+                <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="px-4 py-2.5 rounded-[var(--radius-input)] border border-gray-200 bg-gray-50/50 text-sm focus:bg-white focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 transition-default min-w-[140px]">
+                  <option value="">All</option>
+                  {PROJECT_STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 mb-1">From date</label>
+                <input
+                  type="date"
+                  value={dateFrom}
+                  onChange={e => setDateFrom(e.target.value)}
+                  className="px-4 py-2.5 rounded-[var(--radius-input)] border border-gray-200 bg-gray-50/50 text-sm focus:bg-white focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 transition-default"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 mb-1">To date</label>
+                <input
+                  type="date"
+                  value={dateTo}
+                  onChange={e => setDateTo(e.target.value)}
+                  className="px-4 py-2.5 rounded-[var(--radius-input)] border border-gray-200 bg-gray-50/50 text-sm focus:bg-white focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 transition-default"
+                />
+              </div>
+            </div>
+          </div>
+          {(search || dateFrom || dateTo || statusFilter) && (
+            <div className="flex flex-wrap items-center gap-2 mb-4 px-1">
+              <span className="text-sm font-medium text-slate-500">Active filters:</span>
+              {search && <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-sm">Search: &quot;{search}&quot;</span>}
+              {statusFilter && <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-sm">Status: {statusFilter}</span>}
+              {dateFrom && <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-sm">From: {dateFrom}</span>}
+              {dateTo && <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-sm">To: {dateTo}</span>}
+              <button
+                type="button"
+                onClick={() => { setSearch(''); setDateFrom(''); setDateTo(''); setStatusFilter(''); }}
+                className="text-sm font-medium text-cyan-600 hover:text-cyan-700 hover:underline transition-default"
+              >
+                Clear filters
+              </button>
+            </div>
+          )}
+          <div className="bg-white rounded-[var(--radius-card)] shadow-card border border-slate-100 overflow-visible">
+            <table className="w-full table-fixed">
+              <thead>
+                <tr className="bg-slate-50/80 border-b border-slate-200">
+                  <th className="text-left py-3.5 px-5 text-slate-600 font-semibold text-sm w-44">
+                    <button type="button" onClick={() => handleSort('code')} className="flex items-center gap-1 hover:text-slate-800 transition-default">Code {sortBy === 'code' && (sortOrder === 'asc' ? '↑' : '↓')}</button>
+                  </th>
+                  <th className="text-left py-3.5 px-5 text-slate-600 font-semibold text-sm">
+                    <button type="button" onClick={() => handleSort('name')} className="flex items-center gap-1 hover:text-slate-800 transition-default">Name {sortBy === 'name' && (sortOrder === 'asc' ? '↑' : '↓')}</button>
+                  </th>
+                  <th className="text-left py-3.5 px-5 text-slate-600 font-semibold text-sm w-44">
+                    <button type="button" onClick={() => handleSort('status')} className="flex items-center gap-1 hover:text-slate-800 transition-default">Status {sortBy === 'status' && (sortOrder === 'asc' ? '↑' : '↓')}</button>
+                  </th>
+                  <th className="text-left py-3.5 px-5 text-slate-600 font-semibold text-sm w-44">
+                    <button type="button" onClick={() => handleSort('owner')} className="flex items-center gap-1 hover:text-slate-800 transition-default">Owner {sortBy === 'owner' && (sortOrder === 'asc' ? '↑' : '↓')}</button>
+                  </th>
+                  <th className="text-left py-3.5 px-5 text-slate-600 font-semibold text-sm w-44">
+                    <button type="button" onClick={() => handleSort('registeredAt')} className="flex items-center gap-1 hover:text-slate-800 transition-default">Registration date {sortBy === 'registeredAt' && (sortOrder === 'asc' ? '↑' : '↓')}</button>
+                  </th>
+                  <th className="text-right py-3.5 px-5 text-slate-600 font-semibold text-sm w-44">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {paginatedProjects.map(p => (
+                  <tr
+                    key={p.id}
+                    className="border-b border-slate-100 last:border-0 hover:bg-slate-50/70 transition-default cursor-pointer"
+                    onDoubleClick={(e) => { if (e.target.closest('[data-action-cell]')) return; setViewModal({ open: true, project: p }); }}
+                  >
+                    <td className="py-3.5 px-5 text-slate-600 w-44 font-medium whitespace-nowrap">{p.code || '—'}</td>
+                    <td className="py-3.5 px-5 font-semibold text-slate-800 min-w-0"><span className="truncate block">{p.name}</span></td>
+                    <td className="py-3.5 px-5 w-28"><span className={`inline-flex px-2.5 py-1 rounded-md text-xs font-semibold ${STATUS_STYLES[p.status] || 'bg-slate-100 text-slate-700'}`}>{p.status}</span></td>
+                    <td className="py-3.5 px-5 text-slate-600 w-44 truncate">{p.owner}</td>
+                    <td className="py-3.5 px-5 text-slate-600 w-32 whitespace-nowrap">{formatDate(p.registeredAt)}</td>
+                    <td className="py-3.5 px-5 text-right w-32" data-action-cell>
+                      <div className="relative inline-block">
+                        <button type="button" onClick={() => setOpenMenuId(openMenuId === p.id ? null : p.id)} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-default" aria-label="Actions">
+                          <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="6" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="18" r="1.5"/></svg>
+                        </button>
+                        {openMenuId === p.id && (
+                          <>
+                            <div className="fixed inset-0 z-10" onClick={() => setOpenMenuId(null)} aria-hidden="true" />
+                            <div className="absolute right-0 top-full mt-1 z-20 min-w-[160px] py-1 bg-white rounded-lg shadow-lg border border-slate-200">
+                              <button type="button" onClick={() => { setViewModal({ open: true, project: p }); setOpenMenuId(null); }} className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-default">
+                                View
+                              </button>
+                              {!isViewer && (p.status === 'In Progress' ? (
+                                <button type="button" onClick={() => { setChangeStatusModal({ open: true, project: p }); setOpenMenuId(null); }} className="w-full text-left px-4 py-2 text-sm text-cyan-600 hover:bg-cyan-50 transition-default">
+                                  Change status
+                                </button>
+                              ) : p.status !== 'Completed' && p.status !== 'Cancel' ? (
+                                <>
+                                  <button type="button" onClick={() => { setFormModal({ open: true, mode: 'edit', project: p }); setOpenMenuId(null); }} className="w-full text-left px-4 py-2 text-sm text-cyan-600 hover:bg-cyan-50 transition-default">
+                                    Edit
+                                  </button>
+                                  <button type="button" onClick={() => { setDeleteModal({ open: true, project: p }); setOpenMenuId(null); }} className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-default">
+                                    Delete
+                                  </button>
+                                </>
+                              ) : null)}
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 border-t border-slate-100 bg-slate-50/50 rounded-b-[var(--radius-card)]">
+              <div className="flex items-center gap-4">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium text-slate-600">Show</span>
+                  <select
+                    value={pageSize}
+                    onChange={e => { setPageSize(Number(e.target.value)); setPageNumber(1); }}
+                    className="px-3 py-1.5 rounded-[var(--radius-input)] border border-gray-200 bg-white text-sm font-medium text-slate-700 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20"
+                  >
+                    {PAGE_SIZE_OPTIONS.map(n => (
+                      <option key={n} value={n}>{n}</option>
+                    ))}
+                  </select>
+                  <span className="text-sm font-medium text-slate-600">per page</span>
+                </div>
+                <span className="text-sm text-slate-500">
+                  Showing {totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, totalCount)} of {totalCount} projects
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPageNumber(p => Math.max(1, p - 1))}
+                  disabled={currentPage <= 1}
+                  className="px-3 py-1.5 rounded-[var(--radius-btn)] border border-gray-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-default"
+                >
+                  Previous
+                </button>
+                {(() => {
+                  const maxVisible = 7;
+                  let pages = [];
+                  if (totalPages <= maxVisible) {
+                    pages = Array.from({ length: totalPages }, (_, i) => i + 1);
+                  } else {
+                    const half = Math.floor(maxVisible / 2);
+                    let start = Math.max(1, currentPage - half);
+                    let end = Math.min(totalPages, start + maxVisible - 1);
+                    if (end - start + 1 < maxVisible) start = Math.max(1, end - maxVisible + 1);
+                    pages = Array.from({ length: end - start + 1 }, (_, i) => start + i);
+                    if (start > 1) pages = [1, '...', ...pages];
+                    if (end < totalPages) pages = [...pages, '...', totalPages];
+                  }
+                  return (
+                    <div className="flex items-center gap-1">
+                      {pages.map((p, i) =>
+                        p === '...' ? (
+                          <span key={`ellipsis-${i}`} className="px-2 text-slate-400">…</span>
+                        ) : (
+                          <button
+                            key={p}
+                            type="button"
+                            onClick={() => setPageNumber(p)}
+                            className={`min-w-[32px] px-2.5 py-1.5 rounded-[var(--radius-btn)] text-sm font-medium transition-default ${currentPage === p ? 'bg-cyan-600 text-white border border-cyan-600 shadow-sm' : 'border border-gray-200 bg-white text-slate-700 hover:bg-slate-50'}`}
+                          >
+                            {p}
+                          </button>
+                        )
+                      )}
+                    </div>
+                  );
+                })()}
+                <button
+                  type="button"
+                  onClick={() => setPageNumber(p => Math.min(totalPages, p + 1))}
+                  disabled={currentPage >= totalPages}
+                  className="px-3 py-1.5 rounded-[var(--radius-btn)] border border-gray-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-default"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          </div>
+          <ProjectFormModal open={formModal.open} mode={formModal.mode} project={formModal.project} onClose={() => setFormModal({ open: false, mode: 'add', project: null })} onSave={handleSaveProject} />
+          <DeleteProjectModal open={deleteModal.open} project={deleteModal.project} onClose={() => setDeleteModal({ open: false, project: null })} onConfirm={handleDeleteProject} />
+          <ChangeStatusModal open={changeStatusModal.open} project={changeStatusModal.project} onClose={() => setChangeStatusModal({ open: false, project: null })} onConfirm={handleChangeStatus} />
+          <ViewProjectModal open={viewModal.open} project={viewModal.project} onClose={() => setViewModal({ open: false, project: null })} />
+        </div>
+      );
+    }
+
+    // --- User Modals ---
+    function UserFormModal({ open, mode, user, onClose, onSave }) {
+      const [form, setForm] = useState({ name: '', email: '', role: 'User' });
+      React.useEffect(() => {
+        if (open) {
+          if (mode === 'edit' && user) setForm({ name: user.name, email: user.email, role: user.role });
+          else setForm({ name: '', email: '', role: 'User' });
+        }
+      }, [open, mode, user]);
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        if (!form.name.trim() || !form.email.trim()) return;
+        onSave(form);
+        onClose();
+      };
+
+      if (!open) return null;
+      return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={onClose}>
+          <div className="bg-white rounded-[var(--radius-card)] shadow-xl w-full max-w-md" onClick={e => e.stopPropagation()}>
+            <div className="p-6 border-b border-gray-100">
+              <h2 className="text-xl font-bold text-gray-800">{mode === 'edit' ? 'Edit User' : 'Add User'}</h2>
+            </div>
+            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">Name</label>
+                <input type="text" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required className="w-full px-4 py-2.5 rounded-[var(--radius-input)] border border-gray-200 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20" placeholder="Full name" />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">Email</label>
+                <input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} required className="w-full px-4 py-2.5 rounded-[var(--radius-input)] border border-gray-200 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20" placeholder="email@company.com" />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">Role</label>
+                <select value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value }))} className="w-full px-4 py-2.5 rounded-[var(--radius-input)] border border-gray-200 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20">
+                  {USER_ROLE_OPTIONS.map(r => <option key={r} value={r}>{r}</option>)}
+                </select>
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button type="button" onClick={onClose} className="flex-1 py-2.5 rounded-[var(--radius-btn)] border border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition-default">Cancel</button>
+                <button type="submit" className="flex-1 py-2.5 rounded-[var(--radius-btn)] bg-cyan-600 text-white font-semibold hover:bg-cyan-700 transition-default">{mode === 'edit' ? 'Save' : 'Add User'}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    function DeleteUserModal({ open, user, onClose, onConfirm }) {
+      if (!open) return null;
+      return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={onClose}>
+          <div className="bg-white rounded-[var(--radius-card)] shadow-xl w-full max-w-sm p-6" onClick={e => e.stopPropagation()}>
+            <h2 className="text-lg font-bold text-gray-800 mb-2">Delete User</h2>
+            <p className="text-gray-600 mb-6">Are you sure you want to delete <strong>{user?.name}</strong> ({user?.email})? This action cannot be undone.</p>
+            <div className="flex gap-3">
+              <button type="button" onClick={onClose} className="flex-1 py-2.5 rounded-[var(--radius-btn)] border border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition-default">Cancel</button>
+              <button type="button" onClick={() => { onConfirm(); onClose(); }} className="flex-1 py-2.5 rounded-[var(--radius-btn)] bg-red-600 text-white font-semibold hover:bg-red-700 transition-default">Delete</button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function ViewUserModal({ open, user, onClose }) {
+      if (!open || !user) return null;
+      return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={onClose}>
+          <div className="bg-white rounded-[var(--radius-card)] shadow-xl w-full max-w-md" onClick={e => e.stopPropagation()}>
+            <div className="p-6 border-b border-gray-100 flex items-center justify-between">
+              <h2 className="text-xl font-bold text-gray-800">User Details</h2>
+              <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-default" aria-label="Close">×</button>
+            </div>
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Name</label>
+                <p className="text-gray-800 font-medium">{user.name || '—'}</p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Email</label>
+                <p className="text-gray-800">{user.email || '—'}</p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Role</label>
+                <p><span className={`inline-flex px-2.5 py-1 rounded-md text-xs font-semibold ${ROLE_COLORS[(user.role || '').toLowerCase()] || 'bg-slate-100 text-slate-700'}`}>{user.role || '—'}</span></p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Status</label>
+                <p><span className={`inline-flex px-2.5 py-1 rounded-md text-xs font-semibold ${user.active !== false ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-600'}`}>{user.active !== false ? 'Active' : 'Inactive'}</span></p>
+              </div>
+            </div>
+            <div className="p-6 border-t border-gray-100">
+              <button type="button" onClick={onClose} className="w-full py-2.5 rounded-[var(--radius-btn)] border border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition-default">Close</button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // --- User Management ---
+    function UserManagementPage() {
+      const [users, setUsers] = useState(() => [...DUMMY_USERS]);
+      const [formModal, setFormModal] = useState({ open: false, mode: 'add', user: null });
+      const [deleteModal, setDeleteModal] = useState({ open: false, user: null });
+      const [viewModal, setViewModal] = useState({ open: false, user: null });
+      const [openMenuId, setOpenMenuId] = useState(null);
+      const [sortBy, setSortBy] = useState('');
+      const [sortOrder, setSortOrder] = useState('asc');
+
+      const sortedUsers = useMemo(() => {
+        if (!sortBy) return users;
+        return [...users].sort((a, b) => {
+          if (sortBy === 'active') {
+            const va = a.active !== false ? 1 : 0;
+            const vb = b.active !== false ? 1 : 0;
+            const cmp = va - vb;
+            return sortOrder === 'asc' ? cmp : -cmp;
+          }
+          let va = a[sortBy] ?? '';
+          let vb = b[sortBy] ?? '';
+          if (typeof va === 'string') va = va.toLowerCase();
+          if (typeof vb === 'string') vb = vb.toLowerCase();
+          const cmp = va < vb ? -1 : va > vb ? 1 : 0;
+          return sortOrder === 'asc' ? cmp : -cmp;
+        });
+      }, [users, sortBy, sortOrder]);
+
+      const handleSort = (column) => {
+        if (sortBy === column) setSortOrder(o => o === 'asc' ? 'desc' : 'asc');
+        else { setSortBy(column); setSortOrder('asc'); }
+      };
+
+      const handleSaveUser = (formData) => {
+        if (formModal.mode === 'edit' && formModal.user) {
+          setUsers(prev => prev.map(u => u.id === formModal.user.id ? { ...u, ...formData } : u));
+        } else {
+          const nextId = (users.length ? Math.max(...users.map(u => u.id)) : 0) + 1;
+          setUsers(prev => [...prev, { id: nextId, ...formData, active: true }]);
+        }
+        setFormModal({ open: false, mode: 'add', user: null });
+      };
+
+      const handleDeleteUser = () => {
+        if (deleteModal.user) setUsers(prev => prev.filter(u => u.id !== deleteModal.user.id));
+        setDeleteModal({ open: false, user: null });
+      };
+
+      const handleToggleActive = (u) => {
+        setUsers(prev => prev.map(user => user.id === u.id ? { ...user, active: !user.active } : user));
+        setOpenMenuId(null);
+      };
+
+      return (
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+            <h1 className="text-2xl font-bold text-slate-800">User Management</h1>
+            <button type="button" onClick={() => setFormModal({ open: true, mode: 'add', user: null })} className="px-4 py-2.5 bg-cyan-600 text-white rounded-[var(--radius-btn)] font-semibold hover:bg-cyan-700 shadow-lg shadow-cyan-500/20 hover:-translate-y-0.5 transition-default">+ Add User</button>
+          </div>
+          <div className="bg-white rounded-[var(--radius-card)] shadow-card border border-slate-100 overflow-visible">
+            <table className="w-full table-fixed">
+              <thead>
+                <tr className="bg-slate-50/80 border-b border-slate-200">
+                  <th className="text-left py-3.5 px-5 text-slate-600 font-semibold text-sm">
+                    <button type="button" onClick={() => handleSort('name')} className="flex items-center gap-1 hover:text-slate-800 transition-default">Name {sortBy === 'name' && (sortOrder === 'asc' ? '↑' : '↓')}</button>
+                  </th>
+                  <th className="text-left py-3.5 px-5 text-slate-600 font-semibold text-sm w-44">
+                    <button type="button" onClick={() => handleSort('email')} className="flex items-center gap-1 hover:text-slate-800 transition-default">Email {sortBy === 'email' && (sortOrder === 'asc' ? '↑' : '↓')}</button>
+                  </th>
+                  <th className="text-left py-3.5 px-5 text-slate-600 font-semibold text-sm w-28">
+                    <button type="button" onClick={() => handleSort('role')} className="flex items-center gap-1 hover:text-slate-800 transition-default">Role {sortBy === 'role' && (sortOrder === 'asc' ? '↑' : '↓')}</button>
+                  </th>
+                  <th className="text-left py-3.5 px-5 text-slate-600 font-semibold text-sm w-28">
+                    <button type="button" onClick={() => handleSort('active')} className="flex items-center gap-1 hover:text-slate-800 transition-default">Status {sortBy === 'active' && (sortOrder === 'asc' ? '↑' : '↓')}</button>
+                  </th>
+                  <th className="text-right py-3.5 px-5 text-slate-600 font-semibold text-sm w-44">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sortedUsers.map(u => (
+                  <tr
+                    key={u.id}
+                    className="border-b border-slate-100 last:border-0 hover:bg-slate-50/70 transition-default cursor-pointer"
+                    onDoubleClick={(e) => { if (e.target.closest('[data-action-cell]')) return; setViewModal({ open: true, user: u }); }}
+                  >
+                    <td className="py-3.5 px-5 font-semibold text-slate-800 min-w-0"><span className="truncate block">{u.name}</span></td>
+                    <td className="py-3.5 px-5 text-slate-600 w-44 truncate">{u.email}</td>
+                    <td className="py-3.5 px-5 w-28"><span className={`inline-flex px-2.5 py-1 rounded-md text-xs font-semibold ${ROLE_COLORS[(u.role || '').toLowerCase()] || 'bg-slate-100 text-slate-700'}`}>{u.role}</span></td>
+                    <td className="py-3.5 px-5 w-28">
+                      <span className={`inline-flex px-2.5 py-1 rounded-md text-xs font-semibold ${u.active !== false ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-600'}`}>{u.active !== false ? 'Active' : 'Inactive'}</span>
+                    </td>
+                    <td className="py-3.5 px-5 text-right w-44" data-action-cell>
+                      <div className="relative inline-block">
+                        <button type="button" onClick={() => setOpenMenuId(openMenuId === u.id ? null : u.id)} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-default" aria-label="Actions">
+                          <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="6" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="18" r="1.5"/></svg>
+                        </button>
+                        {openMenuId === u.id && (
+                          <>
+                            <div className="fixed inset-0 z-10" onClick={() => setOpenMenuId(null)} aria-hidden="true" />
+                            <div className="absolute right-0 top-full mt-1 z-20 min-w-[160px] py-1 bg-white rounded-lg shadow-lg border border-slate-200">
+                              <button type="button" onClick={() => { setViewModal({ open: true, user: u }); setOpenMenuId(null); }} className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-default">
+                                View
+                              </button>
+                              <button type="button" onClick={() => { handleToggleActive(u); }} className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-default">
+                                {u.active !== false ? 'Deactivate' : 'Activate'}
+                              </button>
+                              <button type="button" onClick={() => { setFormModal({ open: true, mode: 'edit', user: u }); setOpenMenuId(null); }} className="w-full text-left px-4 py-2 text-sm text-cyan-600 hover:bg-cyan-50 transition-default">
+                                Edit
+                              </button>
+                              <button type="button" onClick={() => { setDeleteModal({ open: true, user: u }); setOpenMenuId(null); }} className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-default">
+                                Delete
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <UserFormModal open={formModal.open} mode={formModal.mode} user={formModal.user} onClose={() => setFormModal({ open: false, mode: 'add', user: null })} onSave={handleSaveUser} />
+          <DeleteUserModal open={deleteModal.open} user={deleteModal.user} onClose={() => setDeleteModal({ open: false, user: null })} onConfirm={handleDeleteUser} />
+          <ViewUserModal open={viewModal.open} user={viewModal.user} onClose={() => setViewModal({ open: false, user: null })} />
+        </div>
+      );
+    }
+
+    // --- Roles & Permissions ---
+    function RolesPermissionsPage() {
+      const roleToKey = { Admin: 'admin', User: 'user', Viewer: 'viewer' };
+      return (
+        <div>
+          <h1 className="text-2xl font-bold text-slate-800 mb-6">Roles & Permissions</h1>
+
+          <section>
+            <h2 className="text-lg font-semibold text-slate-700 mb-3">Menu access by role</h2>
+            <div className="bg-white rounded-[var(--radius-card)] shadow-card overflow-hidden border border-slate-100">
+              <table className="w-full" role="grid" aria-label="Menu access by role">
+                <thead>
+                  <tr className="bg-slate-50/80 border-b border-slate-200">
+                    <th scope="col" className="text-left py-3.5 px-5 text-slate-600 font-semibold text-sm">Menu</th>
+                    {PERMISSIONS_MATRIX.map((row, i) => <th key={i} scope="col" className="text-center py-3.5 px-5 text-slate-600 font-semibold text-sm">{row.role}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {TOP_LEVEL_MENU_LIST.map(m => (
+                      <tr key={m.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/70 transition-default">
+                        <th scope="row" className="py-3.5 px-5 font-medium text-slate-800 text-left">{m.label}</th>
+                        {PERMISSIONS_MATRIX.map((row, i) => {
+                          const key = roleToKey[row.role];
+                          const level = getMenuAccessLevel(m.roles, key);
+                          const ariaLabel = level === 'full' ? 'Full access' : level === 'viewOnly' ? 'View only' : 'Cannot see';
+                          return (
+                            <td key={i} className="py-3.5 px-5 text-center" aria-label={`${row.role}: ${m.label} — ${ariaLabel}`}>
+                              {level === 'full' && <span className="inline-flex w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 items-center justify-center text-sm font-bold" title="Full Access">✓</span>}
+                              {level === 'viewOnly' && <span className="inline-flex w-7 h-7 rounded-full bg-blue-100 text-blue-700 items-center justify-center" title="View Only"><Icon name="eye" className="w-4 h-4" /></span>}
+                              {level === 'none' && <span className="text-slate-300 text-lg font-light" title="Cannot See" aria-hidden="true">—</span>}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="px-5 py-3 bg-slate-50/80 border-t border-slate-200 flex flex-wrap items-center gap-6 text-xs text-slate-600">
+                <span className="font-semibold text-slate-700">Legend:</span>
+                <span className="flex items-center gap-2"><span className="inline-flex w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 items-center justify-center text-sm font-bold">✓</span> Full Access</span>
+                <span className="flex items-center gap-2"><span className="inline-flex w-6 h-6 rounded-full bg-blue-100 text-blue-700 items-center justify-center"><Icon name="eye" className="w-3.5 h-3.5" /></span> View Only</span>
+                <span className="flex items-center gap-2"><span className="inline-flex w-6 h-6 items-center justify-center text-slate-400 text-lg">—</span> Cannot See</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      );
+    }
+
+    // --- User menu dropdown (shown above profile in sidebar) & Profile modal ---
+
+    function ProfileModal({ open, user, onClose }) {
+      if (!open || !user) return null;
+      const displayRole = user.role && (user.role.charAt(0).toUpperCase() + user.role.slice(1));
+      return (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50" onClick={onClose}>
+          <div className="bg-white rounded-[var(--radius-card)] shadow-xl w-full max-w-md" onClick={e => e.stopPropagation()}>
+            <div className="p-6 border-b border-gray-100 flex items-center justify-between">
+              <h2 className="text-xl font-bold text-gray-800">My Profile</h2>
+              <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-default" aria-label="Close">×</button>
+            </div>
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Name</label>
+                <p className="text-gray-800 font-medium">{user.name || '—'}</p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Email</label>
+                <p className="text-gray-800">{user.email || '—'}</p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Role</label>
+                <p><span className={`inline-flex px-2.5 py-1 rounded-md text-xs font-semibold ${ROLE_COLORS[user.role] || 'bg-slate-100 text-slate-700'}`}>{displayRole || '—'}</span></p>
+              </div>
+            </div>
+            <div className="p-6 border-t border-gray-100">
+              <button type="button" onClick={onClose} className="w-full py-2.5 rounded-[var(--radius-btn)] border border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition-default">Close</button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // --- Main Layout ---
+    function MainApp({ user, onLogout }) {
+      const [currentPage, setCurrentPage] = useState('dashboard');
+      const [settingsOpen, setSettingsOpen] = useState(false);
+      const [userMenuOpen, setUserMenuOpen] = useState(false);
+      const [profileModalOpen, setProfileModalOpen] = useState(false);
+      const menuItems = useMemo(() => getMenuForRole(user.role), [user.role]);
+
+      const handleNav = (path) => {
+        if (path === 'settings') {
+          setSettingsOpen(s => !s);
+        } else {
+          setCurrentPage(path);
+          if (['user-management', 'roles-permissions'].includes(path)) setSettingsOpen(true);
+        }
+      };
+
+      if (!canAccessPage(currentPage, user.role)) {
+        return (
+          <div className="flex min-h-screen">
+            <Sidebar user={user} menuItems={menuItems} currentPage={currentPage} settingsOpen={settingsOpen} onNav={handleNav} onLogout={onLogout} onProfileClick={() => setUserMenuOpen(true)} userMenuOpen={userMenuOpen} onCloseUserMenu={() => setUserMenuOpen(false)} onOpenProfile={() => { setProfileModalOpen(true); setUserMenuOpen(false); }}  />
+            <div className="flex-1 flex flex-col">
+              <main className="flex-1 p-6 sm:p-8 bg-gray-50 overflow-auto">
+                <AccessDenied onBack={() => setCurrentPage('dashboard')} />
+              </main>
+            </div>
+            <ProfileModal open={profileModalOpen} user={user} onClose={() => setProfileModalOpen(false)} />
+          </div>
+        );
+      }
+
+      return (
+        <div className="flex min-h-screen">
+          <Sidebar user={user} menuItems={menuItems} currentPage={currentPage} settingsOpen={settingsOpen} onNav={handleNav} onLogout={onLogout} onProfileClick={() => setUserMenuOpen(true)} userMenuOpen={userMenuOpen} onCloseUserMenu={() => setUserMenuOpen(false)} onOpenProfile={() => { setProfileModalOpen(true); setUserMenuOpen(false); }}  />
+          <div className="flex-1 flex flex-col min-w-0">
+            <main className="flex-1 p-6 sm:p-8 bg-gray-50 overflow-auto">
+              {currentPage === 'dashboard' && <DashboardPage role={user.role} />}
+              {currentPage === 'projects' && <ProjectManagementPage role={user.role} />}
+              {currentPage === 'user-management' && <UserManagementPage />}
+              {currentPage === 'roles-permissions' && <RolesPermissionsPage />}
+            </main>
+          </div>
+          <ProfileModal open={profileModalOpen} user={user} onClose={() => setProfileModalOpen(false)} />
+        </div>
+      );
+    }
+
+    function Sidebar({ user, menuItems, currentPage, settingsOpen, onNav, onLogout, onProfileClick, userMenuOpen, onCloseUserMenu, onOpenProfile }) {
+      return (
+        <aside className="w-[260px] bg-[var(--sidebar-bg)] text-white flex flex-col shrink-0 border-r border-[var(--sidebar-border)]">
+          <div className="p-5 flex items-center gap-3 border-b border-[var(--sidebar-border)]">
+            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-cyan-500 to-teal-600 flex items-center justify-center font-bold text-lg shadow-lg shadow-cyan-500/20">P</div>
+            <div>
+              <div className="font-bold text-white">PMS</div>
+              <div className="text-gray-400 text-xs font-medium">Project Management System</div>
+            </div>
+          </div>
+          <nav className="p-2.5 flex-1 space-y-0.5">
+            {menuItems.map(item => (
+              <div key={item.id}>
+                {item.children ? (
+                  <>
+                    <button
+                      onClick={() => onNav('settings')}
+                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-left transition-default font-medium border-l-2 ${(currentPage === 'settings' || settingsOpen) ? 'bg-[var(--sidebar-active-bg)] text-white border-[var(--sidebar-active-border)]' : 'text-gray-300 hover:bg-white/5 border-transparent hover:text-white'}`}
+                    >
+                      <span className="flex items-center justify-center shrink-0 w-5 h-5 text-current"><Icon name={item.icon} className="w-5 h-5" /></span>
+                      <span className="flex-1">{item.label}</span>
+                      <span className={`shrink-0 transition-transform ${settingsOpen ? 'rotate-180' : ''}`}><Icon name="chevron-down" className="w-4 h-4" /></span>
+                    </button>
+                    {settingsOpen && (
+                      <div className="ml-3 mt-1 pl-3 border-l border-gray-600 space-y-0.5">
+                        {item.children.map(child => (
+                          <button
+                            key={child.id}
+                            onClick={() => onNav(child.path)}
+                            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-sm font-medium transition-default border-l-2 ${currentPage === child.path ? 'bg-[var(--sidebar-active-bg)] text-white border-[var(--sidebar-active-border)]' : 'text-gray-400 border-transparent hover:bg-white/5 hover:text-gray-200'}`}
+                          >
+                            <span className="flex items-center justify-center shrink-0 w-4 h-4"><Icon name={child.icon} className="w-4 h-4" /></span>
+                            {child.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <button
+                    onClick={() => onNav(item.path)}
+                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-left transition-default font-medium border-l-2 ${currentPage === item.path ? 'bg-[var(--sidebar-active-bg)] text-white border-[var(--sidebar-active-border)]' : 'text-gray-300 border-transparent hover:bg-white/5 hover:text-white'}`}
+                  >
+                    <span className="flex items-center justify-center shrink-0 w-5 h-5 text-current"><Icon name={item.icon} className="w-5 h-5" /></span>
+                    {item.label}
+                  </button>
+                )}
+              </div>
+            ))}
+          </nav>
+          <div className="p-3 border-t border-[var(--sidebar-border)] relative">
+            {userMenuOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={onCloseUserMenu} aria-hidden />
+                <div className="absolute left-0 right-0 bottom-full mb-1 z-50 rounded-lg overflow-hidden bg-white shadow-xl border border-slate-200/80 min-w-[220px]" onClick={e => e.stopPropagation()}>
+                  <div className="p-2">
+                    <button type="button" onClick={onOpenProfile} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left text-slate-700 hover:bg-slate-50 font-medium transition-default text-sm">
+                      <span className="flex items-center justify-center w-5 h-5 shrink-0 text-slate-600"><Icon name="user" className="w-5 h-5" /></span>
+                      Profile
+                    </button>
+                    <button type="button" onClick={() => { onLogout(); onCloseUserMenu(); }} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left text-slate-700 hover:bg-slate-50 font-medium transition-default text-sm">
+                      <span className="flex items-center justify-center w-5 h-5 shrink-0 text-slate-600"><Icon name="log-out" className="w-5 h-5" /></span>
+                      Sign out
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+            <button type="button" onClick={onProfileClick} className="w-full flex items-center gap-3 min-w-0 mb-3 rounded-lg p-1 -m-1 hover:bg-white/5 transition-default text-left">
+              <div className="w-8 h-8 rounded-full bg-[var(--sidebar-active-bg)] flex items-center justify-center text-gray-200 font-medium text-sm shrink-0">
+                {user.name.charAt(0)}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-medium text-white truncate">{user.name}</div>
+                <div className="text-xs text-gray-400 truncate">{ROLE_LABELS[user.role]}</div>
+              </div>
+            </button>
+          </div>
+        </aside>
+      );
+    }
+
+    // --- App ---
+    function App() {
+      const [isLoggedIn, setLoggedIn] = useState(false);
+      const [user, setUser] = useState(null);
+
+      const handleLogin = (userData) => {
+        setUser(userData);
+        setLoggedIn(true);
+      };
+
+      const handleLogout = () => {
+        setUser(null);
+        setLoggedIn(false);
+      };
+
+      if (!isLoggedIn) return <LoginPage onLogin={handleLogin} />;
+      return <MainApp user={user} onLogout={handleLogout} />;
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>

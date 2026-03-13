@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+@theme {
+  --font-jakarta: "Plus Jakarta Sans", system-ui, sans-serif;
+
+  --color-sidebar-bg: #1a1d24;
+  --color-sidebar-active-bg: #2d3238;
+  --color-sidebar-border: #2d3238;
+  --color-sidebar-active-border: rgba(255, 255, 255, 0.25);
+}
+
+:root {
+  --radius-card: 16px;
+  --radius-btn: 10px;
+  --radius-input: 10px;
+  --transition: 150ms ease;
+  --surface-elevated: 0 1px 3px rgba(0, 0, 0, 0.06),
+    0 4px 12px rgba(0, 0, 0, 0.04);
+  --surface-hover: 0 4px 12px rgba(0, 0, 0, 0.06),
+    0 8px 24px rgba(0, 0, 0, 0.05);
+}
+
+body {
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+input,
+button,
+select,
+textarea {
+  font-family: inherit;
+}
+
+input:focus,
+button:focus-visible,
+select:focus,
+textarea:focus {
+  outline: none;
+}
+
+.shadow-card {
+  box-shadow: var(--surface-elevated);
+}
+
+.shadow-card-hover:hover {
+  box-shadow: var(--surface-hover);
+}
+
+.transition-default {
+  transition: all var(--transition);
+}
